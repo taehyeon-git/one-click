@@ -43,7 +43,10 @@ def test_stale_schema_and_missing_slot_fail_readiness(settings: Settings) -> Non
             connection.execute(text("UPDATE alembic_version SET version_num = 'unknown'"))
         assert client.get("/api/ready").status_code == 503
         with app.state.engine.begin() as connection:
-            connection.execute(text("UPDATE alembic_version SET version_num = '0001_vm_slot'"))
+            connection.execute(
+                text("UPDATE alembic_version SET version_num = :head"),
+                {"head": next(iter(app.state.expected_schema_heads))},
+            )
             connection.execute(text("DELETE FROM vm_slots"))
         assert client.get("/api/ready").status_code == 503
 
@@ -63,9 +66,17 @@ def test_openapi_only_exposes_implemented_routes_and_docs_can_be_disabled(
 ) -> None:
     with TestClient(create_app(settings)) as client:
         schema = client.get("/openapi.json").json()
-        assert set(schema["paths"]) == {"/api/health", "/api/ready"}
+        assert set(schema["paths"]) == {
+            "/api/health",
+            "/api/ready",
+            "/api/browser-session",
+            "/api/availability",
+            "/api/session/start",
+            "/api/session/current",
+            "/api/session/desktop-access",
+        }
         assert client.get("/docs").status_code == 200
-        response = client.post("/api/session/start", json={"scenario": "incident-response"})
+        response = client.post("/api/session/end", json={})
         assert response.status_code == 404
         assert response.json()["error"]["code"] == "NOT_FOUND"
     with TestClient(create_app(settings.model_copy(update={"api_docs_enabled": False}))) as client:
