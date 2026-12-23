@@ -52,7 +52,8 @@ chore(repo): 협업 템플릿 추가
 ## 파일과 설정
 
 - 프론트엔드 초기화 시 npm과 `package-lock.json`을 기준으로 맞추는 것을 제안합니다. 다른 도구를 선택하면 팀 전체 문서를 함께 변경합니다.
-- Python 버전과 의존성 관리 도구는 첫 백엔드 PR에서 확정하고 잠금 파일을 추가합니다.
+- 백엔드는 Python 3.14와 uv 0.14.0을 사용합니다. `backend/uv.lock`을 커밋하고 `uv sync --locked --dev`로 설치합니다. 패키지 변경 시 `pyproject.toml`과 잠금 파일을 함께 갱신합니다.
+- 백엔드 PR은 [실행 안내](backend/README.md)의 Ruff·pytest·Alembic 검증을 수행합니다. GitHub Actions도 Windows와 Ubuntu에서 같은 검증을 실행합니다.
 - 실제 환경값은 Git에서 제외한 `.env`에 둡니다. 항목을 추가하면 `.env.example`도 갱신합니다.
 - `.vmx`, `.vmdk`, `.vmem`, 스냅샷, 인증서 개인키, DB 파일은 저장소에 올리지 않습니다.
 - 샘플 데이터는 실제 개인정보 없이 작성합니다.
