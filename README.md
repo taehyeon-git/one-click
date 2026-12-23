@@ -2,7 +2,7 @@
 
 QR로 접속해 실제 VM 화면을 조작하며 보안 위협과 대응 방법을 배우는 체험 게임입니다.
 
-현재는 **4인 팀의 개발 시작을 위한 설계 문서와 협업 구조**를 준비한 단계입니다. 실행 가능한 웹 앱, 원격 화면 연결, 세션 인증, VM 자동 초기화는 아직 구현되지 않았습니다.
+현재는 **FastAPI 백엔드의 실행 기반**을 준비한 단계입니다. 설정 로더, SQLite 마이그레이션, 상태 확인 API와 자동 검증을 실행할 수 있습니다. 웹 앱, 원격 화면 연결, 세션 인증, VM 자동 초기화는 후속 이슈에서 구현합니다.
 
 ## MVP 범위
 
@@ -14,14 +14,15 @@ QR로 접속해 실제 VM 화면을 조작하며 보안 위협과 대응 방법�
 - 키로거 체험은 체험 앱의 지정 입력창과 예시 문자열만 사용합니다.
 - 사용자 기기와 실제 개인 파일, 실제 비밀번호는 체험 대상에 포함하지 않습니다.
 
-VMware 사용과 단일 체험 방식은 결정된 범위입니다. 아래 기술 스택과 Workstation Pro 사용은 구현을 위한 제안이며, 제품 종류·버전과 팀별 개발 환경을 먼저 확인합니다.
+VMware 사용, 단일 체험 방식과 FastAPI 백엔드는 결정된 범위입니다. 화면 중계·호스트 구성과 Workstation Pro 사용은 구현을 위한 제안이며, VMware 제품 종류·버전과 팀별 개발 환경은 연결 작업에서 확인합니다.
 
-## 제안 기술 스택
+## 기술 스택
 
 | 영역 | 기술 | 역할 |
 | --- | --- | --- |
 | 프론트엔드 | React + Vite + noVNC | 게임 UI, VM 화면과 입력 |
-| 백엔드 | Python + FastAPI + SQLite | 익명 참가자 세션, VM 사용권, 결과 |
+| 백엔드 | Python 3.14 + FastAPI + SQLite + SQLAlchemy/Alembic | 설정·DB·상태 확인 구현, 세션·사용권·결과는 후속 구현 |
+| Python 도구 | uv 0.14.0 + pytest + Ruff | 의존성 잠금, 테스트, 코드 검사 |
 | 웹 진입점 | Nginx + HTTPS | 웹/API/WebSocket 라우팅과 화면 접속 인증 |
 | 화면 중계 | websockify | WebSocket ↔ VNC 변환 |
 | VM | VMware Workstation Pro 가정 | 체험 데스크톱과 초기 스냅샷 |
@@ -56,10 +57,19 @@ flowchart LR
 
 2. [팀 역할과 작업 목록](docs/team-plan.md)에서 본인의 담당 이슈와 선행 작업을 확인합니다.
 3. [협업 규칙](CONTRIBUTING.md)을 읽고, 담당 이슈의 작업 브랜치를 생성합니다.
-4. [API 초안](docs/api.md)을 기준으로 프론트엔드와 백엔드의 연결 규격을 맞춥니다.
-5. 담당 폴더에 앱을 초기화하면서 실행 명령과 의존성 잠금 파일을 추가합니다.
+4. [API 계약](docs/api.md)의 구현 완료 경로와 예정 경로를 구분해 프론트엔드와 백엔드의 연결 규격을 맞춥니다.
+5. 백엔드는 [실행 안내](backend/README.md)대로 시작합니다. 나머지 영역은 담당 폴더에 앱을 초기화하면서 실행 명령과 의존성 잠금 파일을 추가합니다.
 
-현재는 문서만 있으므로 `npm run dev`, API 서버 실행, Docker Compose 실행 명령은 아직 제공하지 않습니다. `.env.example`은 설정 이름을 맞추기 위한 초안이며 실제 로더는 미구현입니다.
+Python 3.14와 uv 0.14.0을 준비한 뒤 저장소 루트에서 실행합니다.
+
+```bash
+cd backend
+uv sync --locked --dev
+uv run --locked alembic upgrade head
+uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+<http://127.0.0.1:8000/docs>에서 현재 API를 확인할 수 있습니다. 실행 설정은 `backend/.env.example`을 기준으로 합니다. 루트 `.env.example`은 향후 서비스 연결 설계용이며 현재 로더가 읽지 않습니다. 프론트엔드 및 Docker Compose 실행 명령은 아직 제공하지 않습니다.
 
 ## 폴더
 
@@ -71,8 +81,8 @@ one-click/
 ├── infra/            # Nginx·사설망·배포 구성
 ├── scenarios/        # 체험 시나리오와 가짜 데이터 규칙
 ├── docs/             # 구조, API, 팀 작업, 시연 체크리스트
-├── .github/          # 이슈·PR 템플릿
-├── .env.example      # 설정 항목 예시
+├── .github/          # 이슈·PR 템플릿과 백엔드 CI
+├── .env.example      # 향후 서비스 연결 설정 초안
 └── CONTRIBUTING.md   # 협업 규칙
 ```
 
@@ -88,7 +98,8 @@ one-click/
 ## 문서
 
 - [구조 설계와 세션 수명](docs/architecture.md)
-- [API 계약 초안](docs/api.md)
+- [API 계약과 구현 상태](docs/api.md)
+- [백엔드 실행과 검증](backend/README.md)
 - [4인 역할 분담과 작업 목록](docs/team-plan.md)
 - [체험 시나리오](scenarios/README.md)
 - [시연 전 확인 사항](docs/demo-checklist.md)
