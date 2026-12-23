@@ -11,9 +11,9 @@ from pydantic import SecretStr
 from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
+from app.application import create_app
 from app.config import Settings
 from app.database import build_engine, migration_config
-from app.main import create_app
 from app.models import BrowserSession, Experience, VmSlot
 
 ORIGIN = "https://testserver"

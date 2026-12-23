@@ -60,11 +60,11 @@ $restored.csrf_token -eq $bootstrap.csrf_token
 | `APP_ENV` | `development` | `development`, `test`, `production`. production은 HTTPS Origin과 Secure 쿠키 설정을 검사하지만 TLS 서버를 직접 구성하지 않음 |
 | `DATABASE_PATH` | `./var/oneclick.sqlite3` | SQLite 파일 경로. 절대 경로도 허용, `:memory:`는 사용하지 않음 |
 | `API_DOCS_ENABLED` | `true` | `false`이면 `/docs`, `/openapi.json` 비활성화 |
-| `PUBLIC_ORIGIN` | `http://127.0.0.1:8000` | 정확한 HTTP(S) Origin. 경로·마지막 `/` 없이 지정, 요청 Origin과 일치해야 함 |
+| `PUBLIC_ORIGIN` | `http://127.0.0.1:8000` | 브라우저의 표준 HTTP(S) Origin. 소문자 호스트, 기본 포트 생략, 경로·마지막 `/` 없이 지정 |
 | `COOKIE_SECURE` | `true` | `false`는 development/test의 루프백 Origin에서만 허용. 예제 `.env`의 false는 로컬 전용 |
 | `BROWSER_SESSION_TTL_SECONDS` | `86400` | 참가자 수명, 60~604800초. 재요청으로 연장하지 않음 |
 | `PREPARATION_TIMEOUT_SECONDS` | `60` | 새 사용권의 준비 기한, 1~600초 |
-| `INTERNAL_AUTH_TOKEN` | 빈 값 | 신뢰 프록시 전용 비밀값, 설정 시 최소 32자 ASCII. 빈 값이면 내부 화면 인증을 항상 거부 |
+| `INTERNAL_AUTH_TOKEN` | 빈 값 | 신뢰 프록시 전용 비밀값, 공백·제어 문자 없는 최소 32자 표시 가능한 ASCII. 빈 값이면 내부 화면 인증을 항상 거부 |
 | `VNC_PASSWORD` | 빈 값 | 선택적인 체험용 VNC 암호. 현재 ACTIVE 소유자의 화면 접속 응답에만 포함 |
 
 잘못된 설정은 시작 시 오류로 처리합니다. `.env`의 알 수 없는 항목도 오류이므로 새 설정을 추가할 때는 `app/config.py`와 `.env.example`을 함께 수정합니다. 운영용 설정과 배포는 #15에서 추가합니다.
@@ -94,7 +94,8 @@ uv run --locked alembic check
 ```text
 backend/
 ├── app/
-│   ├── main.py          # 앱 생성, lifespan, 라우터 등록
+│   ├── main.py          # Uvicorn 진입점 (app.main:app)
+│   ├── application.py   # 앱 팩터리, lifespan, 라우터 등록
 │   ├── config.py        # 설정 검증과 경로 해석
 │   ├── database.py      # SQLite 엔진, DB 준비 검사
 │   ├── models.py        # SQLAlchemy 모델
@@ -112,7 +113,7 @@ backend/
 └── uv.lock
 ```
 
-후속 기능은 `app/api/`에 라우터를 추가하고 `main.py`에서 등록합니다. 오류는 `ApiError`와 공통 응답 형식을 사용하며, API 변경을 [API 계약](../docs/api.md)에 반영합니다.
+후속 기능은 `app/api/`에 라우터를 추가하고 `application.py`에서 등록합니다. 오류는 `ApiError`와 공통 응답 형식을 사용하며, API 변경을 [API 계약](../docs/api.md)에 반영합니다.
 
 내부 화면 인증은 Nginx의 `internal` 인증 하위 요청으로만 연결합니다. 프록시는 원본 `Cookie`·`Origin`을 전달하고 `X-Original-URI`를 실제 화면 요청 URI로, `X-Internal-Auth`를 서버 전용 비밀값으로 덮어씁니다. 백엔드 포트는 신뢰 프록시의 사설 접근만 허용해야 합니다. 이 PR은 Nginx 설정이나 WebSocket 중계를 배포하지 않습니다. 모든 응답은 `no-store`이며 토큰·쿠키·VNC 암호 및 예외 상세를 로그에 남기지 않습니다.
 

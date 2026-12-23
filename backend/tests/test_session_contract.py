@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from app.main import create_app
+from app.application import create_app
 
 
 def test_openapi_describes_required_session_headers_and_errors(settings):

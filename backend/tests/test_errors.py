@@ -1,11 +1,14 @@
 import logging
+import traceback
+from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
+from starlette.responses import StreamingResponse
 
+from app.application import create_app
 from app.config import Settings
-from app.main import create_app
 
 
 class ExampleInput(BaseModel):
@@ -35,12 +38,35 @@ def test_unexpected_error_does_not_expose_exception_details(
     def fail() -> None:
         raise RuntimeError("private-error-sentinel")
 
-    with caplog.at_level(logging.ERROR), TestClient(app, raise_server_exceptions=False) as client:
+    with caplog.at_level(logging.ERROR), TestClient(app) as client:
         response = client.get("/test-failure")
         assert response.status_code == 500
         assert response.json()["error"]["code"] == "INTERNAL_ERROR"
         assert "private-error-sentinel" not in response.text
         assert "private-error-sentinel" not in caplog.text
+        assert "Unhandled API error (RuntimeError)" in caplog.text
+
+
+def test_stream_failure_aborts_without_leaking_original_exception(
+    settings: Settings, caplog: pytest.LogCaptureFixture
+) -> None:
+    app = create_app(settings)
+
+    def stream() -> Iterator[bytes]:
+        yield b"started"
+        raise RuntimeError("private-stream-sentinel")
+
+    @app.get("/test-stream-failure")
+    def fail_stream() -> StreamingResponse:
+        return StreamingResponse(stream())
+
+    with caplog.at_level(logging.ERROR), TestClient(app) as client:
+        with pytest.raises(
+            RuntimeError, match="API response failed after headers were sent"
+        ) as err:
+            client.get("/test-stream-failure")
+    assert "private-stream-sentinel" not in "".join(traceback.format_exception(err.value))
+    assert "private-stream-sentinel" not in caplog.text
 
 
 def test_method_not_allowed_preserves_allow_header(settings: Settings) -> None:

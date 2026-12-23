@@ -19,10 +19,12 @@
 
 `/docs`와 `/openapi.json`에는 공개 API만 표시합니다. 내부 화면 인증은 OpenAPI에서 제외합니다. `/api/ready`는 DB 연결, 마이그레이션 버전과 VM 기본 행을 검사하며, VM이 체험 가능한지는 `/api/availability`로 확인합니다.
 
+Swagger에서는 먼저 `/api/browser-session`을 실행한 뒤 반환된 CSRF 토큰을 `X-CSRF-Token` 입력에 넣습니다. 시작 요청에는 `Idempotency-Key`도 지정합니다. Origin과 HttpOnly 쿠키는 브라우저가 자동으로 전송하며 수동 입력하지 않습니다. OpenAPI는 쿠키 인증 방식과 필수 헤더, 오류 응답을 포함합니다.
+
 ## 공통 규칙
 
 - 공개 배포는 웹 페이지, `/api/*`, `/ws/*`가 같은 HTTPS Origin을 사용합니다. 별도 Origin의 개발 프론트엔드는 API 프록시를 구성합니다. CORS 허용 목록은 이번 구현에 없습니다.
-- `PUBLIC_ORIGIN`은 경로와 마지막 `/`가 없는 정확한 Origin입니다. 검증이 필요한 요청의 `Origin` 헤더는 이 값과 정확히 일치해야 하며, 누락·중복도 거부합니다.
+- `PUBLIC_ORIGIN`은 브라우저가 보내는 표준 Origin 형식이어야 합니다. 호스트는 소문자로 쓰고 기본 포트(`https`의 443, `http`의 80), 경로, 마지막 `/`, 쿼리·fragment를 생략합니다. 형식이 다른 설정은 시작 시 거부합니다. 요청의 `Origin`은 설정값과 정확히 일치해야 하며, 누락·중복도 거부합니다.
 - 익명 쿠키 이름은 `oneclick_session`이며 `HttpOnly; Secure; SameSite=Lax; Path=/`를 사용합니다. HTTP 루프백 개발에서만 `COOKIE_SECURE=false`를 설정할 수 있습니다.
 - 인증 쿠키 원문은 DB에 저장하지 않고 SHA-256 해시로 조회합니다. 참가자 ID와 사용권 ID는 인증 토큰이 아닙니다.
 - `POST /api/browser-session`은 CSRF 발급 전 경로이므로 Origin을 검사합니다. 시작과 화면 접속 정보 요청은 `X-CSRF-Token`도 검사합니다.
@@ -121,11 +123,13 @@ QR에는 공통 웹 주소만 넣습니다. 웹 진입 시 `/api/browser-session
 | `Cookie` | 원래 브라우저 요청의 참가자 쿠키 |
 | `X-Original-URI` | `/ws/desktop?lease_id=<UUID>` 형태의 원래 요청 URI |
 
-`INTERNAL_AUTH_TOKEN`이 비어 있으면 항상 403으로 거부합니다. 설정할 때는 최소 32자 ASCII의 충분히 무작위인 값을 사용하고 프록시와 백엔드에만 보관합니다. 원본 URI는 256자 이내이며 정확한 경로와 단일 `lease_id` 쿼리만 허용합니다.
+`INTERNAL_AUTH_TOKEN`이 비어 있으면 항상 403으로 거부합니다. 설정할 때는 공백·제어 문자 없는 최소 32자의 표시 가능한 ASCII로 이루어진 충분히 무작위인 값을 사용하고 프록시와 백엔드에만 보관합니다. 원본 URI는 256자 이내이며 정확한 경로와 단일 `lease_id` 쿼리만 허용합니다.
 
 - `204`: 신뢰 프록시, Origin, 참가자 인증, 현재 ACTIVE 사용권 소유권과 만료 검사를 모두 통과.
 - `401`: 브라우저 인증이 없거나 무효·만료.
 - `403`: 내부 토큰·Origin·URI가 잘못되었거나, 다른 소유자·과거 사용권·준비 중·비활성·만료.
+
+DB 조회가 잠금 때문에 지연되어도 요청 시작 시각만으로 허가하지 않습니다. 조회를 끝낸 시점에 참가자와 사용권의 만료를 다시 검사합니다.
 
 배포 시 Nginx 인증 location을 `internal`로 두고, 외부 `/internal/*` 경로는 노출하지 않습니다. Nginx는 외부에서 받은 `X-Internal-Auth`와 `X-Original-URI`를 신뢰하지 말고 위 서버 값과 실제 요청 URI로 덮어써야 합니다. 백엔드 직접 포트도 신뢰 프록시의 사설 접근만 허용합니다. 실제 Nginx 배포 구성은 #15에서 연결합니다.
 

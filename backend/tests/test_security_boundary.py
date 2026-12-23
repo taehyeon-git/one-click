@@ -7,9 +7,9 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr, ValidationError
 from sqlalchemy.orm import Session
 
+from app.application import create_app
 from app.config import Settings
 from app.database import migration_config
-from app.main import create_app
 from app.models import Experience, VmSlot
 
 ORIGIN = "https://testserver"
