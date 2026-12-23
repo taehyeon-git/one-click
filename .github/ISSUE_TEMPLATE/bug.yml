@@ -1,0 +1,28 @@
+name: 버그 보고
+description: 재현 과정과 기대 동작을 기록합니다.
+title: "[버그] "
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 재현 과정
+      description: 브라우저, OS, 참가자 수, 실행 순서 등을 적어주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대한 동작
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 실제 동작
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 로그 / 화면 / 관련 커밋
+      description: 쿠키, 토큰, VNC 암호와 개인 입력은 지운 뒤 첨부하세요.

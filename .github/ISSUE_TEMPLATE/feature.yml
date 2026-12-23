@@ -1,0 +1,36 @@
+name: 작업 / 기능 제안
+description: 담당 영역과 완료 조건을 정리합니다.
+title: "[작업] "
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: 담당 영역
+      options:
+        - frontend
+        - backend
+        - vm-agent / infra
+        - scenarios / QA
+        - docs / 공통
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: 목표
+      description: 어떤 상황에서 어떤 동작이 필요하나요?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 완료 조건
+      description: 검증 가능한 체크리스트로 작성하세요.
+      placeholder: "- [ ] 체험 중인 참가자가 있으면 두 번째 참가자에게 사용 중 화면을 보여준다."
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: 의존 작업 / API 변경
+      description: 관련 이슈와 다른 담당자에게 필요한 인터페이스를 적어주세요.
