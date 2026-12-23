@@ -41,11 +41,11 @@
 
 ```json
 {
-  "scenario": "ransomware-simulation"
+  "scenario": "incident-response"
 }
 ```
 
-초기 시나리오 식별자는 `ransomware-simulation`, `keylogger-simulation`입니다. 알 수 없는 식별자는 거부합니다. 초기 구현에서는 시나리오 선택 안내를 웹에서 제공하고, VM 내부 앱 자동 실행 제어는 별도 작업으로 합의합니다.
+통합 미션 식별자는 `incident-response`로 제안합니다. 참가자는 한 미션 안에서 입력 유출과 파일 잠금·복구를 연속 체험합니다. 알 수 없는 식별자는 거부합니다. 세부 단계 ID와 선택/결과 이벤트는 [#9](https://github.com/taehyeon-git/one-click/issues/9)에서 확정하며 VM 내부 앱 자동 실행과 진행 연동은 관측 가능한 범위를 정한 뒤 구현합니다.
 
 현재 사용권 응답 예시:
 
@@ -55,7 +55,7 @@
     "session_id": "session-example",
     "lease_id": "lease-example",
     "status": "ACTIVE",
-    "scenario": "ransomware-simulation",
+    "scenario": "incident-response",
     "expires_at": "2027-01-01T09:05:00Z"
   },
   "server_time": "2027-01-01T09:00:00Z"

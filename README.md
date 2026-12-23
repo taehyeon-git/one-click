@@ -6,7 +6,8 @@ QR로 접속해 실제 VM 화면을 조작하며 보안 위협과 대응 방법�
 
 ## MVP 범위
 
-- QR로 웹 페이지 접속 → 체험 시작 → VM 조작 → 결과 확인.
+- QR로 접속해 하나의 사고 대응 미션을 시작합니다.
+- 브리핑 → 의심 징후 조사 → 입력 유출 발견 → 파일 잠금 위기 → 대응·복구 → 결과로 이어집니다.
 - 체험 VM **1대**, 동시 체험자 **1명**. 다른 참가자는 사용 중 안내를 확인합니다.
 - 체험 종료 또는 제한 시간 만료 후 VM을 초기 스냅샷으로 복원합니다.
 - 랜섬웨어 체험은 가짜 파일과 잠금 상태를 사용하는 시뮬레이션으로 구성합니다.
@@ -53,8 +54,8 @@ flowchart LR
    cd one-click
    ```
 
-2. [팀 역할과 첫 작업](docs/team-plan.md)에서 담당 영역을 정합니다. 실명과 GitHub 계정은 아직 지정하지 않았습니다.
-3. [협업 규칙](CONTRIBUTING.md)을 읽고, 이슈를 만든 뒤 작업 브랜치를 생성합니다.
+2. [팀 역할과 작업 목록](docs/team-plan.md)에서 본인의 담당 이슈와 선행 작업을 확인합니다.
+3. [협업 규칙](CONTRIBUTING.md)을 읽고, 담당 이슈의 작업 브랜치를 생성합니다.
 4. [API 초안](docs/api.md)을 기준으로 프론트엔드와 백엔드의 연결 규격을 맞춥니다.
 5. 담당 폴더에 앱을 초기화하면서 실행 명령과 의존성 잠금 파일을 추가합니다.
 
@@ -77,10 +78,12 @@ one-click/
 
 ## 개발 순서
 
-1. 사설망에서 브라우저로 VM 화면을 보고 조작합니다.
-2. 참가자 인증과 단일 사용권을 적용하고 두 번째 참가자의 접속을 차단합니다.
-3. 체험 종료 시 기존 연결을 끊고 스냅샷 복원을 자동화합니다.
-4. 시나리오·결과 화면을 연결하고 [시연 체크리스트](docs/demo-checklist.md)를 검증합니다.
+1. [M1](https://github.com/taehyeon-git/one-click/milestone/1): 개발 환경과 브라우저의 VM 화면 연결을 준비합니다.
+2. [M2](https://github.com/taehyeon-git/one-click/milestone/2): 단일 사용권, 재접속, 종료와 자동 복원을 구현합니다.
+3. [M3](https://github.com/taehyeon-git/one-click/milestone/3): 두 위협 체험을 하나의 사건과 결과 화면으로 연결합니다. M2와 병행합니다.
+4. [M4](https://github.com/taehyeon-git/one-click/milestone/4): HTTPS·QR로 배포하고 [시연 체크리스트](docs/demo-checklist.md)를 검증합니다.
+
+등록된 [17개 작업 이슈](https://github.com/taehyeon-git/one-click/issues)에서 범위, 완료 기준과 선행 작업을 확인할 수 있습니다. 마감일은 아직 지정하지 않았습니다.
 
 ## 문서
 

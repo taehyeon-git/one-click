@@ -1,6 +1,6 @@
 # Backend
 
-담당: 역할 B. FastAPI + SQLite를 제안합니다. 현재 API 구현, 의존성 파일, 데이터베이스는 없습니다.
+주 담당: @taehyeon-git. 보조: @harold820 (VM 에이전트·연동), @iamgyun (상태 전이·결과 API). FastAPI + SQLite를 제안합니다. 현재 API 구현, 의존성 파일, 데이터베이스는 없습니다. [담당 이슈](../docs/team-plan.md)를 기준으로 진행합니다.
 
 ## 책임
 
