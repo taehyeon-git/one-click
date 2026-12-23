@@ -3,6 +3,8 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -45,6 +47,7 @@ class UnexpectedErrorBoundary:
             nonlocal response_started
             if message["type"] == "http.response.start":
                 response_started = True
+                MutableHeaders(scope=message)["Cache-Control"] = "no-store"
             await send(message)
 
         try:
@@ -62,6 +65,10 @@ class UnexpectedErrorBoundary:
 def register_error_handlers(app: FastAPI) -> None:
     # An Exception handler alone re-raises through Starlette to Uvicorn's logger.
     app.add_middleware(UnexpectedErrorBoundary)
+
+    @app.exception_handler(SQLAlchemyError)
+    async def handle_database_error(_request: Request, _exc: SQLAlchemyError) -> JSONResponse:
+        return error_response(503, "DATABASE_UNAVAILABLE", "잠시 후 다시 시도해 주세요.")
 
     @app.exception_handler(ApiError)
     async def handle_api_error(_request: Request, exc: ApiError) -> JSONResponse:

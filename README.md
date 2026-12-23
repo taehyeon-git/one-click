@@ -2,7 +2,9 @@
 
 QR로 접속해 실제 VM 화면을 조작하며 보안 위협과 대응 방법을 배우는 체험 게임입니다.
 
-현재는 **FastAPI 백엔드의 실행 기반**을 준비한 단계입니다. 설정 로더, SQLite 마이그레이션, 상태 확인 API와 자동 검증을 실행할 수 있습니다. 웹 앱, 원격 화면 연결, 세션 인증, VM 자동 초기화는 후속 이슈에서 구현합니다.
+현재는 **FastAPI 백엔드와 익명 세션·단일 VM 사용권 관리**를 구현한 단계입니다. 설정·DB 마이그레이션, 참가자 쿠키·CSRF·Origin 검증, 사용권 배정과 화면 접속 인증 API를 실행할 수 있습니다. 실제 VM 준비 확인·활성화, 화면 중계, 종료·자동 초기화와 게임 UI는 후속 작업입니다.
+
+#5의 선행 작업은 [PR #18](https://github.com/taehyeon-git/one-click/pull/18)에서 구현한 #1입니다. 실제 VM 준비·초기화와 연결 수명은 #6·#7에서 이어집니다.
 
 ## MVP 범위
 
@@ -21,7 +23,7 @@ VMware 사용, 단일 체험 방식과 FastAPI 백엔드는 결정된 범위입�
 | 영역 | 기술 | 역할 |
 | --- | --- | --- |
 | 프론트엔드 | React + Vite + noVNC | 게임 UI, VM 화면과 입력 |
-| 백엔드 | Python 3.14 + FastAPI + SQLite + SQLAlchemy/Alembic | 설정·DB·상태 확인 구현, 세션·사용권·결과는 후속 구현 |
+| 백엔드 | Python 3.14 + FastAPI + SQLite + SQLAlchemy/Alembic | 설정·DB·익명 인증·단일 사용권·화면 인증, 결과는 후속 구현 |
 | Python 도구 | uv 0.14.0 + pytest + Ruff | 의존성 잠금, 테스트, 코드 검사 |
 | 웹 진입점 | Nginx + HTTPS | 웹/API/WebSocket 라우팅과 화면 접속 인증 |
 | 화면 중계 | websockify | WebSocket ↔ VNC 변환 |
@@ -62,14 +64,17 @@ flowchart LR
 
 Python 3.14와 uv 0.14.0을 준비한 뒤 저장소 루트에서 실행합니다.
 
-```bash
+```powershell
 cd backend
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 uv sync --locked --dev
 uv run --locked alembic upgrade head
 uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-<http://127.0.0.1:8000/docs>에서 현재 API를 확인할 수 있습니다. 실행 설정은 `backend/.env.example`을 기준으로 합니다. 루트 `.env.example`은 향후 서비스 연결 설계용이며 현재 로더가 읽지 않습니다. 프론트엔드 및 Docker Compose 실행 명령은 아직 제공하지 않습니다.
+위는 PowerShell 명령입니다. macOS/Linux는 `.env`가 없을 때 `cp .env.example .env`로 복사하고 같은 uv 명령을 실행합니다. 예시의 `COOKIE_SECURE=false`는 HTTP 루프백 개발 전용입니다. 운영 환경은 HTTPS와 `COOKIE_SECURE=true`가 필요합니다.
+
+<http://127.0.0.1:8000/docs>에서 현재 API를 확인할 수 있습니다. [세션 생성·조회 예제](backend/README.md)는 VM 없이 실행할 수 있습니다. 새 DB의 VM은 `RESETTING`이므로 시작은 409를 반환하며, 실제 준비를 확인하는 #6·#7 연동 전에는 화면 조작을 시작하지 않습니다. 루트 `.env.example`은 향후 서비스 연결 설계용이며 현재 로더가 읽지 않습니다. 프론트엔드 및 Docker Compose 실행 명령은 아직 제공하지 않습니다.
 
 ## 폴더
 

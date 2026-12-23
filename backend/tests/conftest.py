@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -16,5 +17,7 @@ def settings(tmp_path: Path) -> Settings:
 
 @pytest.fixture(autouse=True)
 def isolate_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("APP_ENV", "DATABASE_PATH", "API_DOCS_ENABLED"):
-        monkeypatch.delenv(name, raising=False)
+    fields = {name.upper() for name in Settings.model_fields}
+    for name in list(os.environ):
+        if name.upper() in fields:
+            monkeypatch.delenv(name, raising=False)
