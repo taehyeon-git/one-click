@@ -40,11 +40,13 @@ def find_browser(db: Session, request: Request, now: int) -> BrowserSession | No
     token = request.cookies.get(COOKIE_NAME, "")
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
         return None
-    return db.scalar(
+    browser = db.scalar(
         select(BrowserSession).where(
             BrowserSession.token_hash == token_digest(token), BrowserSession.expires_at > now
         )
     )
+    # A read may wait behind a writer. Never authorize against the pre-wait clock.
+    return browser if browser and browser.expires_at > max(now, timestamp()) else None
 
 
 def require_browser(db: Session, request: Request, now: int) -> BrowserSession:
@@ -73,6 +75,9 @@ def require_desktop_lease(
         if slot and slot.current_experience_id
         else None
     )
+    now = max(now, timestamp())
+    if browser.expires_at <= now:
+        raise ApiError(401, "AUTH_REQUIRED", "참가자 세션을 다시 생성해 주세요.")
     if (
         public_request
         and slot

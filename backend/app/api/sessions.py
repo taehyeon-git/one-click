@@ -2,7 +2,8 @@ import re
 import secrets
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.security import APIKeyCookie
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -12,6 +13,7 @@ from app.schemas import (
     AvailabilityResponse,
     BrowserSessionResponse,
     DesktopAccessResponse,
+    ErrorResponse,
     SessionResponse,
 )
 from app.security import (
@@ -28,6 +30,31 @@ from app.security import (
 from app.session_service import get_current_experience, start_experience, write_session
 
 router = APIRouter(prefix="/api", tags=["sessions"])
+
+# Runtime validation uses raw Request headers to reject duplicates. Describe the
+# same contract explicitly so generated clients and Swagger expose the inputs.
+browser_cookie = APIKeyCookie(
+    name=COOKIE_NAME,
+    scheme_name="BrowserSession",
+    auto_error=False,
+    description="Browser-managed HttpOnly cookie. Call POST /api/browser-session first.",
+)
+CSRF = {
+    "in": "header",
+    "name": "X-CSRF-Token",
+    "required": True,
+    "schema": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+}
+START_KEY = {
+    "in": "header",
+    "name": "Idempotency-Key",
+    "required": True,
+    "schema": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$"},
+}
+
+
+def errors(*statuses: int) -> dict:
+    return {status: {"model": ErrorResponse} for status in statuses}
 
 
 class StartRequest(BaseModel):
@@ -57,7 +84,12 @@ def session_payload(experience: Experience | None, now: int) -> dict:
     }
 
 
-@router.post("/browser-session", response_model=BrowserSessionResponse)
+@router.post(
+    "/browser-session",
+    response_model=BrowserSessionResponse,
+    description="Requires the browser-supplied Origin to match PUBLIC_ORIGIN exactly.",
+    responses=errors(403, 503),
+)
 def browser_session(request: Request, response: Response) -> dict:
     require_origin(request)
     settings = request.app.state.settings
@@ -86,7 +118,7 @@ def browser_session(request: Request, response: Response) -> dict:
         return {"csrf_token": browser.csrf_token, "expires_at": utc_string(browser.expires_at)}
 
 
-@router.get("/availability", response_model=AvailabilityResponse)
+@router.get("/availability", response_model=AvailabilityResponse, responses=errors(503))
 def availability(request: Request) -> dict:
     with Session(request.app.state.engine) as db:
         slot = db.get(VmSlot, 1)
@@ -102,7 +134,13 @@ def availability(request: Request) -> dict:
     "/session/start",
     status_code=202,
     response_model=SessionResponse,
-    responses={200: {"model": SessionResponse, "description": "Existing lease"}},
+    responses={
+        200: {"model": SessionResponse, "description": "Existing lease"},
+        **errors(401, 403, 409, 503),
+    },
+    dependencies=[Depends(browser_cookie)],
+    openapi_extra={"parameters": [CSRF, START_KEY]},
+    description="Requires the browser-supplied Origin to match PUBLIC_ORIGIN exactly.",
 )
 def start(payload: StartRequest, request: Request, response: Response) -> dict:
     require_origin(request)
@@ -125,7 +163,12 @@ def start(payload: StartRequest, request: Request, response: Response) -> dict:
         return session_payload(experience, now)
 
 
-@router.get("/session/current", response_model=SessionResponse)
+@router.get(
+    "/session/current",
+    response_model=SessionResponse,
+    responses=errors(401, 503),
+    dependencies=[Depends(browser_cookie)],
+)
 def current(request: Request) -> dict:
     with Session(request.app.state.engine) as db:
         now = timestamp()
@@ -137,6 +180,10 @@ def current(request: Request) -> dict:
     "/session/desktop-access",
     response_model=DesktopAccessResponse,
     response_model_exclude_none=True,
+    responses=errors(401, 403, 409, 503),
+    dependencies=[Depends(browser_cookie)],
+    openapi_extra={"parameters": [CSRF]},
+    description="Requires the browser-supplied Origin to match PUBLIC_ORIGIN exactly.",
 )
 def desktop_access(payload: DesktopRequest, request: Request) -> dict:
     require_origin(request)

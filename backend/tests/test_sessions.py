@@ -8,7 +8,7 @@ import pytest
 from alembic import command
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -474,3 +474,56 @@ def test_configured_vnc_password_is_only_returned_to_active_owner(
         assert "test-vnc-secret-sentinel" not in caplog.text
         assert client.cookies.get(COOKIE) not in caplog.text
         assert csrf not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "endpoint,expires,delayed_table",
+    [
+        ("internal", "browser", "browser_sessions"),
+        ("desktop", "browser", "browser_sessions"),
+        ("current", "browser", "browser_sessions"),
+        ("internal", "lease", "experiences"),
+        ("desktop", "lease", "experiences"),
+        ("internal", "browser", "experiences"),
+        ("desktop", "browser", "experiences"),
+    ],
+)
+def test_read_wait_crossing_expiry_never_authorizes(
+    session_settings, ready_engine, monkeypatch, endpoint, expires, delayed_table
+):
+    with browser(session_settings) as client:
+        csrf = bootstrap(client).json()["csrf_token"]
+        experience = start(client, csrf).json()["session"]
+        now = int(time())
+        activate(ready_engine, experience["session_id"], expires_at=now + 1)
+        if expires == "browser":
+            with Session(ready_engine) as db, db.begin():
+                db.scalar(select(BrowserSession)).expires_at = now + 1
+        clock = [now]
+        for module in ("app.security", "app.api.sessions", "app.api.desktop"):
+            monkeypatch.setattr(f"{module}.timestamp", lambda: clock[0])
+
+        def advance_clock(_conn, _cursor, statement, _params, _context, _many):
+            if f"FROM {delayed_table}" in statement:
+                # Deterministic equivalent of a SELECT blocked past its request timestamp.
+                clock[0] = now + 2
+
+        engine = client.app.state.engine
+        event.listen(engine, "after_cursor_execute", advance_clock)
+        try:
+            if endpoint == "internal":
+                response = client.get(
+                    "/internal/desktop-auth", headers=auth_headers(experience["lease_id"])
+                )
+            elif endpoint == "desktop":
+                response = client.post(
+                    "/api/session/desktop-access",
+                    headers={"Origin": ORIGIN, "X-CSRF-Token": csrf},
+                    json={"lease_id": experience["lease_id"]},
+                )
+            else:
+                response = client.get("/api/session/current")
+            assert response.status_code == (401 if expires == "browser" else 403)
+            assert "vnc_credentials" not in response.json()
+        finally:
+            event.remove(engine, "after_cursor_execute", advance_clock)

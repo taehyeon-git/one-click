@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -28,19 +28,19 @@ class Settings(BaseSettings):
     @field_validator("public_origin")
     @classmethod
     def validate_origin(cls, value: str) -> str:
-        parsed = urlsplit(value)
+        message = "PUBLIC_ORIGIN must be a canonical HTTP(S) origin without a path."
+        if any(ord(char) <= 32 or ord(char) == 127 or char.isspace() for char in value):
+            raise ValueError(message)
+        parsed = AnyHttpUrl(value)
         if (
-            parsed.scheme not in {"http", "https"}
-            or not parsed.hostname
-            or parsed.username is not None
+            parsed.username is not None
             or parsed.password is not None
-            or parsed.path
-            or parsed.query
-            or parsed.fragment
-            or any(char.isspace() for char in value)
+            or parsed.path != "/"
+            or parsed.query is not None
+            or parsed.fragment is not None
+            or value != str(parsed).removesuffix("/")
         ):
-            raise ValueError("PUBLIC_ORIGIN must be an HTTP(S) origin without a path.")
-        _ = parsed.port
+            raise ValueError(message)
         return value
 
     @model_validator(mode="after")
@@ -53,8 +53,10 @@ class Settings(BaseSettings):
         ):
             raise ValueError("Insecure cookies are allowed only for local loopback development.")
         token = self.internal_auth_token.get_secret_value()
-        if token and (len(token) < 32 or not token.isascii()):
-            raise ValueError("INTERNAL_AUTH_TOKEN must contain at least 32 ASCII characters.")
+        if token and (len(token) < 32 or any(not 33 <= ord(char) <= 126 for char in token)):
+            raise ValueError(
+                "INTERNAL_AUTH_TOKEN must contain at least 32 visible ASCII characters."
+            )
         return self
 
     @field_validator("database_path")
