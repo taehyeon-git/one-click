@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.schemas import ErrorDetail, ErrorResponse
 
@@ -27,7 +28,41 @@ def error_response(status_code: int, code: str, message: str) -> JSONResponse:
     )
 
 
+class UnexpectedErrorBoundary:
+    """Keep exception details out of both HTTP responses and ASGI server logs."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        response_started = False
+
+        async def track_response(message: Message) -> None:
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, track_response)
+        except Exception as exc:
+            # Do not pass exc_info: it can expose SQL, paths, and submitted values.
+            logger.error("Unhandled API error (%s)", type(exc).__name__)
+            if response_started:
+                # A second response would violate ASGI. Abort with sanitized context.
+                raise RuntimeError("API response failed after headers were sent.") from None
+            response = error_response(500, "INTERNAL_ERROR", "요청 처리 중 오류가 발생했습니다.")
+            await response(scope, receive, send)
+
+
 def register_error_handlers(app: FastAPI) -> None:
+    # An Exception handler alone re-raises through Starlette to Uvicorn's logger.
+    app.add_middleware(UnexpectedErrorBoundary)
+
     @app.exception_handler(ApiError)
     async def handle_api_error(_request: Request, exc: ApiError) -> JSONResponse:
         return error_response(exc.status_code, exc.code, exc.message)
@@ -50,9 +85,3 @@ def register_error_handlers(app: FastAPI) -> None:
         if exc.headers:
             response.headers.update(exc.headers)
         return response
-
-    @app.exception_handler(Exception)
-    async def handle_unexpected_error(_request: Request, exc: Exception) -> JSONResponse:
-        # Exception messages and tracebacks can contain paths, SQL, or submitted values.
-        logger.error("Unhandled API error (%s)", type(exc).__name__)
-        return error_response(500, "INTERNAL_ERROR", "요청 처리 중 오류가 발생했습니다.")

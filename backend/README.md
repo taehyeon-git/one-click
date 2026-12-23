@@ -67,7 +67,8 @@ uv run --locked alembic check
 ```text
 backend/
 ├── app/
-│   ├── main.py          # 앱 생성, lifespan, 라우터 등록
+│   ├── main.py          # Uvicorn 진입점 (app.main:app)
+│   ├── application.py   # 앱 팩터리, lifespan, 라우터 등록
 │   ├── config.py        # 설정 검증과 경로 해석
 │   ├── database.py      # SQLite 엔진, DB 준비 검사
 │   ├── models.py        # SQLAlchemy 모델
@@ -83,7 +84,7 @@ backend/
 └── uv.lock
 ```
 
-후속 기능은 `app/api/`에 라우터를 추가하고 `main.py`에서 등록합니다. 오류는 `ApiError`와 공통 응답 형식을 사용하며, API 변경을 [API 계약](../docs/api.md)에 반영합니다.
+후속 기능은 `app/api/`에 라우터를 추가하고 `application.py`에서 등록합니다. 오류는 `ApiError`와 공통 응답 형식을 사용하며, API 변경을 [API 계약](../docs/api.md)에 반영합니다.
 
 ## 검증
 

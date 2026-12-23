@@ -2,9 +2,9 @@ from alembic import command
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from app.application import create_app
 from app.config import Settings
 from app.database import build_engine, migration_config
-from app.main import create_app
 
 
 def test_liveness_does_not_create_database_and_readiness_requires_migration(
