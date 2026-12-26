@@ -1,0 +1,9 @@
+{
+  "database": "../test.db",
+  "table": "keylogger",
+  "id_column": "id",
+  "text_column": "content",
+  "time_column": null,
+  "session_column": null,
+  "source_label": "test.db / keylogger"
+}

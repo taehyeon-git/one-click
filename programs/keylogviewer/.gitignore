@@ -1,0 +1,36 @@
+# Keep only the supplied executable; generated packages stay local.
+*.exe
+!/HackerMonitor.exe
+*.zip
+outputs/
+build/
+dist/
+*.spec
+
+# Machine-specific settings, databases and logs
+config.local*.json
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+*.log.*
+logs/
+
+# Python and test caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+node_modules/
+coverage/

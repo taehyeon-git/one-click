@@ -1,0 +1,3 @@
+# Preserve the original bytes of web assets embedded in the supplied EXE.
+ucc_viewer/static/* -text
+ucc_viewer/static/app.css whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
