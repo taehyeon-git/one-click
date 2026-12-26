@@ -1,0 +1,20 @@
+@media (max-width: 767px) {
+  .home {
+    padding-bottom: 40px;
+  }
+  .home__intro {
+    padding-top: clamp(36px, 11svh, 108px);
+  }
+  .home__eyebrow { font-size: clamp(10px, 2.7vw, 12px); letter-spacing: 0.07em; }
+  .home h1 { font-size: clamp(23px, 6.9vw, 48px); }
+  .home__description { margin-top: 16px; font-size: 14px; }
+  .home__description br { display: none; }
+  .home__action { margin-top: 24px; gap: 12px; }
+  .home__notice { font-size: 12px; text-wrap: balance; }
+  .page-atmosphere__trace { opacity: 0.22; font-size: 9px; }
+  .page-atmosphere__trace--left { left: -96px; }
+  .page-atmosphere__trace--right { right: -96px; }
+  .home__steps { margin-top: clamp(36px, 6svh, 60px); }
+  .home__step-list { grid-template-columns: 1fr; gap: 20px; }
+  .home__step { gap: 16px; }
+}

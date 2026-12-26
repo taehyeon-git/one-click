@@ -1,22 +1,38 @@
-# Frontend
+# ONECLICK 프론트엔드
 
-담당: @HuminKang (디자인·프론트엔드). React + Vite + noVNC 기반의 게임 페이지를 제안합니다. 현재 애플리케이션과 패키지 설정은 없습니다. [담당 이슈](../docs/team-plan.md)를 기준으로 진행합니다.
+ONECLICK의 보안 체험을 소개하는 웹 화면입니다. React와 Vite를 사용하며 디자인과 프론트엔드는 @HuminKang이 담당합니다. [관련 이슈](https://github.com/taehyeon-git/one-click/issues/2)
 
-## 화면
+## 시작 화면
 
-1. 소개와 하나의 사고 대응 미션 브리핑.
-2. 시작 가능 / 다른 참가자 사용 중.
-3. 준비 중 / VM 화면 / 남은 시간.
-4. 재접속 또는 오류 안내.
-5. 대응·복구 선택의 피드백, 웹 설문과 사건 정리/결과.
+체험 소개, 모의 상황 안내, 시작 버튼과 세 단계의 진행 방식을 한 화면에서 볼 수 있습니다. 어두운 배경과 Noto Sans KR 글꼴을 사용하며, PC와 모바일 화면 너비에 맞춰 배치가 바뀝니다.
 
-## 첫 구현
+헤더에서 영어와 한국어를 선택할 수 있습니다. 언어 메뉴는 키보드로도 조작할 수 있고, 선택한 언어는 브라우저에 저장됩니다. 기본 언어는 영어입니다.
 
-- 프로젝트를 초기화하고 Node 버전, 설치·실행·빌드 명령과 잠금 파일을 추가합니다.
-- [API 계약](../docs/api.md)의 상태를 목 데이터로 먼저 구현합니다.
-- 쿠키 인증과 CSRF 헤더를 연결합니다. 호스트 관리자 정보는 프론트엔드 환경변수에 넣지 않습니다.
-- noVNC 연결은 실제 사용권과 ACTIVE 상태를 확인한 뒤 생성하고 화면을 벗어날 때 정리합니다.
-- 실제 인증은 서버가 수행합니다. UI 상태만으로 조작권을 제한하지 않습니다.
-- 모바일은 화면 축소, 터치, 연습 입력창 사용을 직접 확인합니다.
+## 로컬 실행
 
-설치·실행 명령은 앱을 초기화하는 첫 PR에서 추가합니다.
+Node.js 20.19 이상(20.x) 또는 22.12 이상과 npm이 필요합니다. 저장소 루트에서 아래 명령을 실행하면 `package-lock.json`에 맞춰 패키지를 설치하고 개발 서버를 엽니다.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+[로컬 시작 화면](http://127.0.0.1:5173/)에서 확인할 수 있습니다.
+
+## 빌드 및 미리보기
+
+`frontend/` 폴더에서 실행합니다.
+
+```bash
+npm run build
+npm run preview
+```
+
+빌드 결과는 `frontend/dist/`에 생성됩니다. [빌드 미리보기](http://127.0.0.1:4173/)
+
+## 폴더 구조
+
+- [`src/shared/home/`](src/shared/home/) — 공통 시작 화면과 스타일
+- [`src/shared/LanguageSwitcher.jsx`](src/shared/LanguageSwitcher.jsx), [`src/shared/translations.js`](src/shared/translations.js) — 언어 선택과 번역
+- [`src/pc/home/`](src/pc/home/), [`src/mobile/home/`](src/mobile/home/) — 화면 너비별 시작 화면 스타일. 모바일 스타일은 767px 이하에서 적용됩니다.
