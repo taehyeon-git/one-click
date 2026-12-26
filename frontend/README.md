@@ -31,6 +31,10 @@ npm run preview
 
 빌드 결과는 `frontend/dist/`에 생성됩니다. [빌드 미리보기](http://127.0.0.1:4173/)
 
+## CI
+
+`frontend/` 또는 [프론트엔드 워크플로](../.github/workflows/frontend.yml)가 바뀐 PR과 `main` 푸시에서 GitHub Actions가 실행됩니다. Ubuntu와 Windows에서 각각 Node.js 26으로 `npm ci`와 `npm run build`를 실행해 설치와 빌드를 검증합니다.
+
 ## 폴더 구조
 
 - [`src/shared/home/`](src/shared/home/) — 공통 시작 화면과 스타일
