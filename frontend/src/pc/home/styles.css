@@ -1,0 +1,29 @@
+@media (width > 767px) {
+  .home {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: min(calc(100svh - var(--header-height)), 960px);
+    padding-block: 24px clamp(40px, 9svh, 96px);
+  }
+
+  .home h1 { font-size: clamp(44px, min(5vw, 8svh), 68px); }
+  :lang(ko) .home h1 { font-size: clamp(40px, min(4.8vw, 7.5svh), 64px); }
+
+  .home__description {
+    margin-top: 20px;
+    font-size: clamp(15px, 1.4vw, 18px);
+  }
+
+  .home__action { margin-top: clamp(26px, 3.6svh, 32px); }
+  .home__notice { font-size: 13px; }
+  .page-atmosphere__trace { opacity: 0.41; font-size: clamp(10px, 0.9vw, 13px); }
+  .page-atmosphere__trace--left { left: clamp(-42px, 17vw - 170px, 7vw); }
+  .page-atmosphere__trace--right { right: clamp(-42px, 17vw - 170px, 7vw); }
+
+  .home__backlight { top: clamp(-37px, -2.2vw, -10px); }
+
+  .home__steps { margin-top: clamp(40px, 7svh, 80px); }
+  .home__step-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .home__step { gap: 14px; }
+}
