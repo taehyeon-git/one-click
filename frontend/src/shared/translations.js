@@ -7,7 +7,7 @@ export const translations = {
       'Face a simulated incident, choose your response,',
       'and learn how to stay protected with ONECLICK.',
     ],
-    start: 'Start experience',
+    startPending: 'Coming soon',
     notice: 'All incidents in this experience are simulated.',
     stepsTitle: 'How it works',
     steps: [
@@ -24,7 +24,7 @@ export const translations = {
       '가상 피해 상황부터 사고 대응과 예방 수칙까지,',
       'ONECLICK에서 차근차근 경험해 보세요.',
     ],
-    start: '체험 시작하기',
+    startPending: '체험 준비 중',
     notice: '모든 체험은 가상 상황을 바탕으로 진행됩니다.',
     stepsTitle: '체험은 이렇게 진행돼요',
     steps: [

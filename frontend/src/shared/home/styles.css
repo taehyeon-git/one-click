@@ -146,13 +146,15 @@
   font-size: 16px;
   font-weight: 650;
   line-height: 24px;
-  cursor: pointer;
   white-space: nowrap;
 }
 
+.home__start:enabled { cursor: pointer; }
+.home__start:disabled { cursor: default; }
+.home__start:disabled .home__arrow { display: none; }
 .home__arrow { margin-left: 4px; }
-.home__start:is(:hover, :focus-visible) { filter: brightness(1.08); }
-.home__start:active {
+.home__start:enabled:is(:hover, :focus-visible) { filter: brightness(1.08); }
+.home__start:enabled:active {
   filter: brightness(0.93);
   box-shadow: inset 0 2px 4px #0003;
 }
@@ -195,9 +197,9 @@
   .page-atmosphere__trace::after { animation: scan 9s linear infinite; }
   .page-atmosphere__trace--right::after { animation-delay: -5s; }
   .home__start { transition: filter 140ms ease, transform 140ms ease; }
-  .home__start:active { transform: translateY(1px); }
+  .home__start:enabled:active { transform: translateY(1px); }
   .home__arrow { transition: transform 140ms ease; }
-  .home__start:is(:hover, :focus-visible) .home__arrow { transform: translateX(4px); }
+  .home__start:enabled:is(:hover, :focus-visible) .home__arrow { transform: translateX(4px); }
 }
 
 .home__steps > h2 { color: #dedee2; font-size: 16px; font-weight: 600; line-height: 24px; text-align: center; }

@@ -43,12 +43,13 @@ export default function StartPage({ copy }) {
               className="home__start"
               type="button"
               aria-describedby="simulation-notice"
+              disabled
             >
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
                 <rect x="2" y="3.5" width="20" height="14" rx="2" />
                 <path d="M12 17.5v3M7 21h10" />
               </svg>
-              {copy.start}
+              {copy.startPending}
               <svg className="home__arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M3 12h17m-7-7 7 7-7 7" />
               </svg>

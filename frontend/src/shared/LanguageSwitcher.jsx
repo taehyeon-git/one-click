@@ -62,7 +62,10 @@ export default function LanguageSwitcher({ language, onChange, label }) {
       ref={rootRef}
       onKeyDown={handleKeyDown}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
+        // WebKit can report no focus target before a click inside the menu.
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          setIsOpen(false);
+        }
       }}
     >
       <button
