@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readRestoringStatus, readVmConnection, readVmConsent, saveRestoringStatus, saveVmConnection, saveVmConsent } from '../shared/tabSession.js';
-import { fetchResult, fetchSession, request } from './sessionApi.js';
+import { fetchResult, fetchSession, request, resultAnswerStatus } from './sessionApi.js';
 import { canStart, experiencePhase, remainingSeconds, vmState } from './sessionState.js';
+import useAnswerPairing from './useAnswerPairing.js';
 
 const POLL_INTERVAL = 4000;
 
@@ -21,7 +22,16 @@ function useSessionResult(scope) {
       try {
         const { supported, result } = await fetchResult();
         if (cancelled) return;
-        setResponse({ scope, result });
+        const receipt = resultAnswerStatus(result);
+        // Keep the server's summary, not the participant's individual answers.
+        const sessionResult = result && {
+          session_id: result.session_id, lease_id: result.lease_id, status: result.status, reason: result.reason,
+        };
+        if (result && ('answer_status' in result || 'game_result' in result) && !receipt &&
+            result.status !== 'reset_failed') {
+          throw new Error('Inconsistent session result');
+        }
+        setResponse({ scope, result: sessionResult, receipt });
         if (!supported) return;
       } catch {
         if (cancelled) return;
@@ -53,7 +63,8 @@ export default function useSession({ requiresRecordingConsent = true } = {}) {
   const [consentedLeaseId, setConsentedLeaseId] = useState(() => requiresRecordingConsent ? readVmConsent() : null);
   const [desktop, setDesktop] = useState(() => ({ leaseId: readVmConnection() }));
   const [lastSessionStatus, setLastSessionStatus] = useState(readRestoringStatus);
-  const [hadSession, setHadSession] = useState(lastSessionStatus === 'RESETTING');
+  const [lastSession, setLastSession] = useState(() => lastSessionStatus === 'RESETTING' ? { status: 'RESETTING' } : null);
+  const lastResultLeaseId = useRef();
   const startRequest = useRef(null);
   const endRequest = useRef(null);
   const refreshEpoch = useRef(0);
@@ -81,11 +92,7 @@ export default function useSession({ requiresRecordingConsent = true } = {}) {
       if (epoch !== refreshEpoch.current) return;
 
       const state = vmState(availability);
-      if (session) {
-        setHadSession(true);
-      } else if (state === 'ACTIVE' || state === 'PREPARING') {
-        setHadSession(false);
-      }
+      if (session) setLastSession(session);
       // The server can clear the lease before the first reset poll.
       if (session || state !== 'RESETTING') setLastSessionStatus(session?.status ?? null);
 
@@ -157,22 +164,34 @@ export default function useSession({ requiresRecordingConsent = true } = {}) {
   }, [ticking]);
 
   const state = vmState(availability);
+  // The next participant can start before we ever observe READY.
+  const busy = !session && (state === 'ACTIVE' || state === 'PREPARING');
   const showResult = !serviceStatus && !operation &&
-    (state === 'ERROR' || (state === 'READY' && !session));
-  const { result, resultFailed } = useSessionResult(showResult ? state : null);
+    (state === 'ERROR' || (state === 'READY' && !session) || (busy && lastSession));
+  const { result, resultFailed, receipt } = useSessionResult(showResult ? state : null);
+  const differentSession = receipt && lastSession?.lease_id &&
+    (lastSession.session_id !== result.session_id || lastSession.lease_id !== result.lease_id);
   // null means no previous result. undefined means the result is still unknown.
   const resultLeaseId = result === null ? null : result?.lease_id;
   useEffect(() => {
+    // Keep only the last known result ID across a failed poll.
+    if (resultLeaseId !== undefined) lastResultLeaseId.current = resultLeaseId;
     const pending = startRequest.current;
     // A lost start can finish before we ever observe PREPARING or ACTIVE.
-    if (!resultLeaseId || pending?.previousLeaseId === undefined) return;
-    if (pending.previousLeaseId === resultLeaseId) return;
+    if (!pending || !resultLeaseId) return;
+    if (pending.previousLeaseId === undefined && pending.previousResultLeaseId === undefined) return;
+    if (resultLeaseId === pending.previousLeaseId || resultLeaseId === pending.previousResultLeaseId) return;
+    // Only the owner's result for a new lease can replace the pre-start reference.
+    if (receipt && (!lastSession?.lease_id || lastSession.lease_id === pending.previousLeaseId)) {
+      setLastSession(result);
+    }
     startRequest.current = null;
     setFailure(current => current === 'startFailed' ? null : current);
-  }, [resultLeaseId]);
+  }, [resultLeaseId, receipt, result, lastSession]);
 
   const phase = serviceStatus ?? operation ?? experiencePhase({
-    availability, session, result, resultFailed, remaining, endedLeaseId, lastSessionStatus,
+    availability, session, remaining, endedLeaseId, lastSessionStatus,
+    result: differentSession ? null : result, resultFailed: resultFailed || differentSession,
   });
   const needsConsent = requiresRecordingConsent && (phase === 'active' || phase === 'preparing') &&
     session.lease_id !== consentedLeaseId;
@@ -181,6 +200,9 @@ export default function useSession({ requiresRecordingConsent = true } = {}) {
     (desktopReplaced || session.lease_id !== desktop?.leaseId);
   const desktopAllowed = phase === 'active' && !needsConsent && !needsConnection;
   const canBegin = canStart(phase, availability);
+  // Pause on a failed current poll without forgetting this tab's unexpired code.
+  const paused = Boolean(serviceStatus && ticking && !operation && !desktopReplaced && desktop?.leaseId === session.lease_id);
+  const pairing = useAnswerPairing(desktopAllowed || paused ? session : null, paused ? null : csrfToken, now + serverOffset, remaining);
 
   useEffect(() => saveRestoringStatus(phase), [phase]);
 
@@ -196,7 +218,12 @@ export default function useSession({ requiresRecordingConsent = true } = {}) {
   async function requestStart(epoch) {
     const retrying = Boolean(startRequest.current);
     function send() {
-      startRequest.current ??= { key: crypto.randomUUID(), previousLeaseId: resultLeaseId };
+      startRequest.current ??= {
+        key: crypto.randomUUID(),
+        // Another tab may have finished a lease we never saw in /current.
+        previousLeaseId: lastSession?.lease_id,
+        previousResultLeaseId: lastResultLeaseId.current,
+      };
       return request('/api/session/start', {
         method: 'POST', csrfToken, key: startRequest.current.key, body: { scenario: 'incident-response' },
       });
@@ -242,7 +269,7 @@ export default function useSession({ requiresRecordingConsent = true } = {}) {
       if (epoch !== refreshEpoch.current) return;
       if (starting) {
         if (!data?.session?.lease_id) throw new Error('Missing lease');
-        setHadSession(true);
+        setLastSession(data.session);
         setLastSessionStatus(data.session.status);
         startRequest.current = null;
         setEndedLeaseId(null);
@@ -289,8 +316,10 @@ export default function useSession({ requiresRecordingConsent = true } = {}) {
   return {
     phase, remaining, csrfToken, canBegin, needsConsent, needsConnection, desktopAllowed,
     leaseId: session?.lease_id, desktopReplaced, onDesktopReplaced,
+    pairing, resultSubmission: differentSession ? null : receipt?.status ?? null,
+    resultSummary: differentSession ? null : receipt?.summary ?? null, resultReason: differentSession ? null : result?.reason,
     failure: serviceStatus ? null : failure,
-    restarting: canBegin && (hadSession || Boolean(result)),
+    restarting: canBegin && Boolean(lastSession || result),
     confirmConsent,
     connectDesktop,
     endSession: () => submit('end'),
