@@ -2,7 +2,11 @@
 
 배포 주 담당: @taehyeon-git. VM·스냅샷은 @iamgyun, 에이전트는 @harold820과 협업합니다. #27의 Pages 중계·Windows loopback relay와 #28의 호스트 에이전트 위에 #7 수명 관리와 화면 중계를 연결합니다.
 
-#15 적용은 [운영 배포 절차](../docs/deployment-runbook.md)를 따릅니다. [운영 설정·서비스·Nginx 예시](production/)와 [읽기 전용 공개 경로 검사](pages/smoke.mjs)를 제공하며, 실제 적용 여부는 [배포 기록](../docs/verification/issue-15/deployment-status.md)에 구분합니다.
+#15 적용은 [운영 배포 절차](../docs/deployment-runbook.md)를 따릅니다. [운영 설정·서비스·Nginx 예시](production/)와 [읽기 전용 공개 경로 검사](pages/smoke.mjs)를 제공하며, 실제 적용·인수 결과는 [인수 기록 양식](../docs/verification/issue-15/acceptance-template.md)에 남깁니다. [기존 배포 기록](../docs/verification/issue-15/deployment-status.md)은 해당 확인 시점의 이력입니다.
+
+[Pages Readiness](../.github/workflows/pages-readiness.yml)는 `main` 병합 후 원본 저장소에서 수동 실행하는 고정 QR Origin 검사입니다. 배포 environment·Secret·npm 설치·빌드·배포를 사용하지 않으며 실패 시에도 요약과 JSON artifact를 남깁니다(보관 7일). 병합 전에도 저장소 루트에서 `node infra/pages/smoke.mjs --origin=https://one-click-lcf.pages.dev --json`을 실행할 수 있고, 빈 VM 준비까지 요구하면 `--require-ready`를 추가합니다. 자세한 범위와 실행 순서는 [런북 §5](../docs/deployment-runbook.md#5-읽기-전용-준비-확인과-pages-수동-배포)를 따릅니다.
+
+실제 Pages 배포는 **Frontend → publish=true**로 별도 수행합니다. 준비 검사 성공만으로 공개하지 않으며 실제 QR/WSS·#16 QA·#26 격리 인수가 모두 끝날 때까지 `PAGES_DEPLOY_ENABLED=false`와 #15 열린 상태를 유지합니다.
 
 ## 기본 연결 경로
 

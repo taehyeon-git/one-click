@@ -1,0 +1,70 @@
+name: Pages Readiness
+
+on:
+  workflow_dispatch:
+    inputs:
+      require_ready:
+        description: "빈 VM의 READY / available:true까지 확인 (운영자 검증 시간에 선택)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-readiness
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check public QR routes without deploying
+    if: github.repository == 'taehyeon-git/one-click' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - name: Probe the existing public origin
+        id: smoke
+        shell: bash
+        env:
+          REQUIRE_READY: ${{ inputs.require_ready }}
+        run: |
+          args=(--origin=https://one-click-lcf.pages.dev --json)
+          if [[ "$REQUIRE_READY" == "true" ]]; then
+            args+=(--require-ready)
+          fi
+          node infra/pages/smoke.mjs "${args[@]}" > "$RUNNER_TEMP/pages-readiness.json"
+      - name: Summarize the observed result
+        if: always() && (steps.smoke.outcome == 'success' || steps.smoke.outcome == 'failure')
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { formatReport } from './infra/pages/smoke.mjs';
+          const report = JSON.parse(readFileSync(join(process.env.RUNNER_TEMP, 'pages-readiness.json'), 'utf8'));
+          const summary = [
+            '## Public QR route check',
+            `Checked at: ${report.checked_at}`,
+            `Origin: ${report.origin}`,
+            `Require idle READY VM: ${report.require_ready}`,
+            `Check source SHA: ${process.env.GITHUB_SHA} (not the deployed Pages or backend SHA)`,
+            '', '```text', formatReport(report), '```', '',
+            'This run does not deploy, authenticate a participant, acquire a VM lease, or prove WSS/reset behavior.',
+            'Record deployed SHAs and operator acceptance evidence separately in issue #15.', '',
+          ].join('\n');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+          NODE
+      - name: Keep the sanitized report even when a probe fails
+        if: always() && (steps.smoke.outcome == 'success' || steps.smoke.outcome == 'failure')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages-readiness-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pages-readiness.json
+          if-no-files-found: error
+          retention-days: 7

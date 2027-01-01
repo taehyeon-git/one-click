@@ -1,6 +1,8 @@
 # #15 운영 배포 절차
 
-담당: GitHub·Pages는 @taehyeon-git, 실제 VMware 호스트는 @iamgyun, 호스트 에이전트는 @harold820과 확인한다. 실행 결과는 [배포 기록](verification/issue-15/deployment-status.md)과 [실제 VM 체크리스트](demo-checklist.md)에 남긴다.
+담당: GitHub·Pages는 @taehyeon-git, 실제 VMware 호스트는 @iamgyun, 호스트 에이전트는 @harold820과 확인한다. 실행 결과는 [인수 기록 양식](verification/issue-15/acceptance-template.md)과 [실제 VM 체크리스트](demo-checklist.md)에 남긴다. [기존 배포 기록](verification/issue-15/deployment-status.md)은 해당 확인 시점의 이력이다.
+
+저장소의 배포 준비와 운영 인수는 별개다. 설정·코드 병합·운영 적용의 확인 시점은 [배포 기록](verification/issue-15/deployment-status.md)에서 구분한다. 실제 QR/WSS·#16 QA·#26 격리 증빙이 모두 확인되기 전까지 #15를 열어 두고 `PAGES_DEPLOY_ENABLED=false`를 유지한다.
 
 ## 연결 경계
 
@@ -23,8 +25,8 @@ Windows와 WSL이 같은 호스트일 때만 mirrored networking으로 위 루�
 
 1. [GitHub pages-production 환경](https://github.com/taehyeon-git/one-click/settings/environments)의 배포 규칙을 **Branch / main 하나**로 제한한다.
 2. 같은 환경의 Secrets에 `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_PROJECT_NAME`, `CLOUDFLARE_API_TOKEN`을 등록한다. 프로젝트 이름은 기존 프로젝트에서 확인한다. 토큰은 해당 계정의 **Account → Cloudflare Pages → Edit**로 제한하고 사용자가 Secret 입력 화면에 직접 등록한다. 채팅·이슈·파일로 전달하지 않는다. [Cloudflare 공식 CI 설정](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)
-3. Repository variable `PAGES_DEPLOY_ENABLED=false`를 유지한다. 이 값은 수동 배포까지 금지하지 않으므로 준비 전에는 `publish=true` 실행을 하지 않는다.
-4. `VITE_INPUT_RECORDING_ENABLED=true`는 기존 동의 화면을 유지한다. 이 변수는 실제 기록 프로그램을 실행하거나 중지하지 않는다. 운영자가 현재 VM 이미지에 입력 기록 기능이 없음을 확인한 경우에만 `false`로 빌드한다. #10 추가 시 안내·동의와 지정 연습 입력 수집 범위를 다시 맞춘다.
+3. Repository variable `PAGES_DEPLOY_ENABLED=false`를 §6의 실제 인수 완료까지 유지한다. 첫 smoke 성공만으로 바꾸지 않는다. 이 값은 수동 배포까지 금지하지 않으므로 준비 전에는 `publish=true` 실행을 하지 않는다.
+4. `VITE_INPUT_RECORDING_ENABLED=true`는 기존 동의 화면을 유지한다. 이 변수는 실제 기록 프로그램을 실행하거나 중지하지 않는다. 운영자가 현재 VM 이미지에 입력 기록 기능이 없음을 확인한 경우에만 `false`로 빌드한다. #10의 현재 합의 범위는 **명시적으로 동의한 참가자에게 배정된 VM의 Windows 입력**이며 휴대폰·호스트·다른 VM 입력은 제외한다. 기존 안내의 “지정 연습 입력”만으로 이 범위를 설명했다고 간주하지 않고, 공개 전 실제 동의 문구·동작·종료 후 삭제 조건이 합의와 일치하는지 확인한다.
 5. Cloudflare의 현재 정상 Deployment/커밋을 기록한다. 포크 자동 Production 배포를 끄고 Preview branch를 `None`으로 지정한 뒤 Production branch를 `main`으로 전환한다. 기존 Pages 프로젝트와 QR 주소를 유지한다. [상세 화면 순서](pages-vm-proxy.md#1-기존-pages-프로젝트의-운영-브랜치-전환)
 6. Pages **Production 런타임**에 고정 `UPSTREAM_ORIGIN=https://<기기>.<tailnet>.ts.net`과 Secret `ORIGIN_SHARED_SECRET`을 설정한다. 후자는 FastAPI와 같아야 하며 GitHub 빌드 변수나 `VITE_*`에 넣지 않는다. Preview 환경에 운영 에이전트 접근을 추가하지 않는다.
 
@@ -90,18 +92,36 @@ Nginx가 필요하면 [루프백 프록시 예시](../infra/production/nginx.con
 
 Funnel 대상은 기존 설정과 다른 서비스 충돌 여부를 확인한 후 변경한다. Nginx 예시는 같은 호스트의 `http://127.0.0.1:8080` 대상이며, FastAPI 직결이 검증됐다면 기존 `8000` 대상을 유지할 수 있다. 직접 Funnel의 `/api/availability`에 Secret 없이 요청하면 **403**이어야 한다. Secret을 curl 명령줄·로그에 넣지 않는다. [Funnel 명령 안내](https://tailscale.com/docs/reference/tailscale-cli/funnel)
 
-## 5. Pages 수동 배포와 읽기 전용 검사
+## 5. 읽기 전용 준비 확인과 Pages 수동 배포
+
+### 배포 없이 준비 상태 확인
+
+[Pages Readiness 워크플로](../.github/workflows/pages-readiness.yml)는 기존 QR Origin `https://one-click-lcf.pages.dev`만 읽기 전용으로 확인한다. 이 워크플로가 `main`에 병합된 뒤 **Actions → Pages Readiness → Run workflow → main**으로 실행한다. 원본 저장소의 `main` 수동 실행만 허용하며 `require_ready`는 기본 `false`다. 배포 environment·Secret·npm 설치·빌드·Pages 업로드를 사용하지 않는다. 참가자 진입 차단 중에는 허용된 검증 접근 범위에서만 실행하며, 검사를 통과시키려고 공개 차단을 풀지 않는다.
+
+병합 전에도 이 브랜치를 체크아웃한 저장소 루트에서 같은 검사를 실행할 수 있다. Node 24 이상이며 추가 패키지는 필요 없다.
+
+```bash
+node infra/pages/smoke.mjs --origin=https://one-click-lcf.pages.dev --json
+# 빈 VM의 입장 준비 상태도 요구할 때 별도로 실행
+node infra/pages/smoke.mjs --origin=https://one-click-lcf.pages.dev --json --require-ready
+```
+
+`--json`은 `schema_version`, `checked_at`, `origin`, `require_ready`와 검사 결과 `ok`, `attempts`, `checks`, 그리고 확인된 경우 `availability`, `ready`를 내보낸다. 응답 원문·쿠키·Secret은 포함하지 않는다. Actions는 probe 실패 시에도 요약과 정제된 JSON artifact를 남기며 artifact 보관기간은 7일이다. 인수 기록에는 실행 URL·확인 시각·결과를 남기고 필요한 JSON 증빙은 만료 전에 보관한다. 성공은 실제 WSS 화면·탭 교체·복원 인수의 증거가 아니다.
+
+### Frontend로 수동 배포
+
+기존 [Frontend 워크플로](../.github/workflows/frontend.yml)의 `publish=true`는 테스트·빌드 후 Pages를 실제로 변경한다. 위 Pages Readiness와 별도이며 §1~4의 준비와 아래 검증 접근 확보가 먼저다.
 
 1. §4까지 성공한 뒤 **수동 publish 전에** 기존 QR Origin에 대한 운영자 검증 접근을 준비한다. §3의 공개 차단을 그대로 두면 업로드 뒤 자동 smoke도 접근할 수 없다. 공개 경계의 허용 목록을 쓸 수 있으면 운영자와 해당 Actions 검증 실행만 필요한 모든 참가자 경로에 접근하도록 허용하고 일반 참가자는 계속 차단한다. 운영자 요청의 실제 `Origin`은 보존한다. Origin·CSRF·공유 Secret 검증을 우회하거나 worker 추가·개발 모드로 접근 문제를 해결하지 않는다.
 2. 운영자 전용 허용 목록이 없으면 준비 중에는 계속 닫아 두고, 참가자가 없는 운영자 입회 검증 시간을 먼저 잡는다. 수동 publish 직전에 통제된 검증 창을 열어 업로드 후 자동 smoke가 실제 QR Origin을 조회할 수 있게 하고 §6까지 운영자가 진행한다. 검사 실패·검증 중단 시 즉시 다시 닫는다. 이 검증 창은 일반 참가자 입장 허가가 아니며, 참가자 입장은 모든 검사와 §6 QA 성공 후에만 허용한다.
 3. 백엔드 커밋·마이그레이션·공유 Secret과 검증 접근을 맞춘 뒤 **Actions → Frontend → Run workflow → main → publish 체크**로 첫 배포한다. 두 OS의 테스트/빌드 이후 검증한 산출물·같은 커밋의 Functions를 업로드한다. 마지막 단계가 기존 QR Origin을 실제 조회한다. 업로드 성공만으로 완료 처리하지 않는다.
-4. 저장소 루트에서도 아래 블록 전체를 실행한다. Node 24 이상이며 추가 패키지는 필요 없다. 어느 검사든 실패하면 공개 참가자 진입을 허용하지 않고, 원인을 해결한 뒤 검사와 QA를 다시 진행한다.
+4. 저장소 루트에서도 아래 블록 전체를 실행하고 결과를 인수 기록에 남긴다. 어느 검사든 실패하면 공개 참가자 진입을 허용하지 않고, 원인을 해결한 뒤 검사와 QA를 다시 진행한다.
 
 ```bash
 (
 set -e
-node infra/pages/smoke.mjs --origin=https://one-click-lcf.pages.dev
-node infra/pages/smoke.mjs --origin=https://one-click-lcf.pages.dev --require-ready
+node infra/pages/smoke.mjs --origin=https://one-click-lcf.pages.dev --json
+node infra/pages/smoke.mjs --origin=https://one-click-lcf.pages.dev --json --require-ready
 )
 ```
 
@@ -109,17 +129,20 @@ node infra/pages/smoke.mjs --origin=https://one-click-lcf.pages.dev --require-re
 
 기본 검사는 `ACTIVE`/`RESETTING`/`ERROR`, 또는 `READY / available:false`여도 **라우팅 확인**으로 통과할 수 있다. 참가자 입장 준비는 `--require-ready`가 `READY / available:true`일 때만 통과한다. 어느 검사도 실제 WSS 화면·탭 교체·복원을 증명하지 않는다.
 
-5. Pages Production 커밋을 Actions SHA와 대조한다. 기존 QR을 휴대폰으로 스캔하고 §6 실기 검증과 QA를 모두 마친 뒤에만 일반 참가자 진입을 허용하고 `PAGES_DEPLOY_ENABLED=true`로 전환한다.
+5. Pages Production 커밋을 Actions SHA와 대조한다. 기존 QR을 휴대폰으로 스캔하고 §6 실제 QR/WSS·#16 QA·#26 격리 검증을 모두 마친 뒤에만 일반 참가자 진입을 허용하고 `PAGES_DEPLOY_ENABLED=true`로 전환한다.
 
 ## 6. 실기 검증과 완료 조건
 
+- [인수 기록 양식](verification/issue-15/acceptance-template.md)에 담당자·확인 시각·백엔드/Pages SHA·migration head·증빙 링크를 기록한다. 기존 QR의 HTTPS 페이지와 실제 WSS 화면·조작을 확인한다.
+- 직접 Funnel의 `/api/availability`는 Secret 없이 403, Pages의 availability는 200 및 `READY / available:true`여야 한다. 인증된 운영자 경로의 백엔드 `/api/ready` 200(DB 준비)과 복원 후 게스트 앱 준비 서비스의 HTTP 200 / `{"ready":true}`도 각각 확인한다. 두 준비 검사를 혼동하지 않는다.
 - 같은 참가자 탭 **A → B → A**: 교체된 탭만 `4001 / DESKTOP_REPLACED`로 멈추고 수동 복귀하며 자동으로 제어권을 반복 교환하지 않는다.
 - 새로고침·일반 끊김 유예 내 복귀: 동일 사용권과 `expires_at` 유지. 열린 화면의 heartbeat 중단도 기한 내 회수된다.
 - 종료/만료: WebSocket·VNC TCP 정리 후 초기화, 성공 전 배정 금지, 실패 시 ERROR 유지와 운영 복구.
 - FastAPI/에이전트 재시작: 초기화 완료 전 배정 차단. 이전 참가자 데이터가 다음 체험에 남지 않는다.
 - `clean` 스냅샷 복원 후 게스트 Windows의 시스템 `ONECLICK_PUBLIC_ORIGIN`이 QR과 같은 HTTPS Origin인지, 해당 설정으로 재실행한 EXE인지 확인한다. [시나리오 운영자 설정](../scenarios/oneclick/README.md#운영자-설정)을 따른다.
-- #12 웹 연결 코드·결과와 #10/#11 모의 체험을 #14의 단일 흐름으로 진행한다. 인증된 운영자 테스트 회차에서 연결 코드 발급·claim·최종 제출과 서버 확정 결과를 검증한다. 이 작업은 쓰기를 수반하므로 §5의 읽기 전용 smoke에는 추가하지 않는다. 최종 공개 완료 판정은 통합 이후다.
-- 공개 참가자 접속 전 #26 격리, 이어 #16 연속 3회 체험·실패 복구 QA를 수행한다.
+- #11·#14의 완료된 구현을 바탕으로, #12 PR #39와 프론트 수정의 검토·병합 결과를 확인해 #10/#11/#12/#14 단일 흐름을 검증한다. 인증된 운영자 테스트 회차에서 연결 코드 발급·claim·최종 제출과 서버 확정 결과를 검증한다. 이 작업은 쓰기를 수반하므로 §5의 읽기 전용 smoke에는 추가하지 않는다. 이슈 종료나 코드 병합만으로 현장 인수가 완료되지는 않는다.
+- 공개 참가자 접속 전 #26 격리와 외부 공인망에서 VNC·relay·관리 에이전트·게스트 준비 서비스 직접 접근 거부를 확인하고, 이어 #16 연속 3회 체험·실패 복구 QA를 수행한다. 이전 참가자 데이터의 부재는 결과만 기록하며 실제 입력 원문·개인정보를 로그·스크린샷·인수 증빙에 저장하지 않는다.
+- 정상 Pages 배포로의 롤백 및 백엔드 복구 절차·기준 커밋·담당자를 확인한다. 미실시·실패 항목이 있으면 #15를 닫거나 자동 배포를 활성화하지 않는다.
 
 ## 7. 일상 운영과 장애 복구
 
