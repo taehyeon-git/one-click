@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "checked_at": "2027-01-01T16:04:16.454Z",
+  "origin": "https://one-click-lcf.pages.dev",
+  "require_ready": false,
+  "ok": false,
+  "attempts": 3,
+  "checks": [
+    {
+      "name": "static root",
+      "ok": true,
+      "status": 200
+    },
+    {
+      "name": "availability",
+      "ok": false,
+      "status": 502,
+      "problem": "unexpected HTTP status"
+    },
+    {
+      "name": "cross-origin rejection",
+      "ok": true,
+      "status": 403
+    },
+    {
+      "name": "unsupported method",
+      "ok": true,
+      "status": 405
+    },
+    {
+      "name": "unknown API route",
+      "ok": true,
+      "status": 404
+    },
+    {
+      "name": "plain desktop request",
+      "ok": true,
+      "status": 400
+    }
+  ]
+}

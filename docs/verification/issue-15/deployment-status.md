@@ -1,5 +1,26 @@
 # #15 배포 준비·실서버 확인 기록
 
+## 2027-01-01 UTC 후속 확인
+
+아래 기존 2026-12-31 기록은 당시 관찰로 보존한다. 이번 작업의 기준 main은 `0c168b128847cbc64d1c10df23d5552872db0a0c`(#38·#21·#22·#40 병합 포함)이며, 이것이 실제 Pages나 백엔드에 배포됐다는 의미는 아니다.
+
+| 항목 | 이번 확인 결과 |
+| --- | --- |
+| GitHub 배포 환경 | `pages-production`의 허용 정책은 Branch `main` 하나 |
+| Repository variables | `PAGES_DEPLOY_ENABLED=false`, `VITE_INPUT_RECORDING_ENABLED=true` 유지 |
+| 배포 Secret | Environment/Repository Secret **이름 목록** 모두 비어 있음. 값 조회·등록 없음 |
+| 공개 경로 | 2027-01-01 16:04:16 UTC: 홈페이지 200, 차단 경로 403/405/404/400 통과. availability는 3회 후 **HTTP 502** 실패 |
+| 서버/Cloudflare 내부 | 운영 접속 정보가 없어 서버 커밋·DB·Funnel·Pages Production 설정 미확인. 502의 발생 위치와 원인 미확정 |
+| 게임 통합 | #11·#14는 종료됨. #12의 #39는 별도 리뷰·병합 후 배포 통합 검증 필요 |
+
+공개 경로의 [정규화된 JSON 결과](2027-01-01-public-readiness.json)를 보관한다. 검사 소스는 이번 #15 후속 PR의 `infra/pages/smoke.mjs`이며 GET/OPTIONS만 사용했다. 응답 원문·쿠키·Secret·참가자 데이터·운영 서버 주소는 포함하지 않는다. 이 실패는 로컬 모의 테스트 실패와 구분하며, 운영 경로가 준비되지 않았다는 증거다.
+
+이번 PR은 **Pages Readiness 수동 점검과 증빙 보관**을 추가한다. 자동 배포 활성화, Frontend publish, 서버·DB·VM 변경은 하지 않았다. 팀원 리뷰와 병합 후 Actions에서 실행할 수 있고, 병합 전에는 CLI로 같은 점검을 실행할 수 있다. 성공하더라도 실제 WSS·복원·배포 SHA 확인을 대신하지 않는다.
+
+다음 작업과 담당은 [운영 절차](../../deployment-runbook.md), 결과 제출 양식은 [인수 검증 기록](acceptance-template.md)을 따른다. #15는 gyun의 서버 준비와 공동 실기 증빙까지 열어 둔다.
+
+## 2026-12-31 UTC 기록
+
 확인 시점: 2026-12-31 UTC. 코드 기준: main `016e59b`(#35·#36 병합 후). 아래는 설정 조회와 읽기 전용 HTTP 검사 결과이며 실제 VM 배포 완료 기록이 아니다.
 
 ## 확인 및 처리한 항목

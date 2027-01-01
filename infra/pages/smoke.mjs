@@ -38,12 +38,14 @@ export function validateOrigin(value) {
 export function parseArgs(args) {
   let origin;
   let requireReady = false;
+  let json = false;
   for (const arg of args) {
     if (arg.startsWith('--origin=') && origin === undefined) origin = arg.slice('--origin='.length);
     else if (arg === '--require-ready' && !requireReady) requireReady = true;
+    else if (arg === '--json' && !json) json = true;
     else throw new Error('Unsupported or repeated smoke-check argument.');
   }
-  return { origin: validateOrigin(origin), requireReady };
+  return { origin: validateOrigin(origin), requireReady, json };
 }
 
 class CheckFailure extends Error {}
@@ -223,11 +225,17 @@ export function formatReport(report) {
 
 export async function main(args, { stdout = console.log, stderr = console.error, ...dependencies } = {}) {
   try {
-    const report = await runSmoke({ ...parseArgs(args), ...dependencies });
-    stdout(formatReport(report));
+    const { origin, requireReady, json } = parseArgs(args);
+    const report = await runSmoke({ origin, requireReady, ...dependencies });
+    // Only normalized probe results are retained. Never save response bodies,
+    // headers, redirect targets, cookies, or transport exception text.
+    stdout(json ? JSON.stringify({
+      schema_version: 1, checked_at: new Date().toISOString(),
+      origin, require_ready: requireReady, ...report,
+    }, null, 2) : formatReport(report));
     return report.ok ? 0 : 1;
   } catch {
-    stderr('FAIL smoke-check configuration. Use --origin=https://public-host [--require-ready].');
+    stderr('FAIL smoke-check configuration. Use --origin=https://public-host [--require-ready] [--json].');
     return 1;
   }
 }

@@ -12,6 +12,7 @@ on:
       - "frontend/**"
       - "infra/pages/**"
       - ".github/workflows/frontend.yml"
+      - ".github/workflows/pages-readiness.yml"
   push:
     branches: [main]
     paths:

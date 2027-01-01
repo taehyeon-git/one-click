@@ -62,7 +62,8 @@ function replaceAvailability(response) {
 
 test('CLI requires one canonical public HTTPS origin and rejects credentials or ambiguous URLs', () => {
   assert.equal(validateOrigin(ORIGIN), ORIGIN);
-  assert.deepEqual(parseArgs([`--origin=${ORIGIN}`, '--require-ready']), { origin: ORIGIN, requireReady: true });
+  assert.deepEqual(parseArgs([`--origin=${ORIGIN}`, '--require-ready']), { origin: ORIGIN, requireReady: true, json: false });
+  assert.deepEqual(parseArgs(['--json', `--origin=${ORIGIN}`]), { origin: ORIGIN, requireReady: false, json: true });
   for (const value of [
     undefined, 'http://one-click-lcf.pages.dev', `${ORIGIN}/`, `${ORIGIN}/path`, `${ORIGIN}?token=secret`,
     `${ORIGIN}#token`, 'https://secret:password@one-click-lcf.pages.dev', `${ORIGIN}:443`,
@@ -70,9 +71,78 @@ test('CLI requires one canonical public HTTPS origin and rejects credentials or 
     'https://[::1]', 'https://192.168.1.2', 'https://pages-smoke.invalid', 'https://test.local',
     'https://UPPER.pages.dev',
   ]) assert.throws(() => validateOrigin(value), /Expected a canonical HTTPS origin/);
-  for (const args of [[], [`--origin=${ORIGIN}`, `--origin=${ORIGIN}`], [`--origin=${ORIGIN}`, '--token=secret']]) {
+  for (const args of [
+    [], [`--origin=${ORIGIN}`, `--origin=${ORIGIN}`], [`--origin=${ORIGIN}`, '--token=secret'],
+    [`--origin=${ORIGIN}`, '--json', '--json'], [`--origin=${ORIGIN}`, '--require-ready', '--require-ready'],
+  ]) {
     assert.throws(() => parseArgs(args));
   }
+});
+
+test('JSON evidence preserves success, route-only readiness, and failed readiness exit codes', async () => {
+  for (const [state, available, requireReady, expectedExit] of [
+    ['READY', true, false, 0], ['READY', true, true, 0],
+    ['ACTIVE', false, false, 0], ['RESETTING', false, true, 1], ['READY', false, true, 1],
+  ]) {
+    const stdout = [];
+    const stderr = [];
+    const calls = [];
+    const args = [`--origin=${ORIGIN}`, '--json', ...(requireReady ? ['--require-ready'] : [])];
+    const exitCode = await main(args, {
+      attempts: 1, fetchImpl: healthyFetch({ state, available, calls }),
+      stdout: line => stdout.push(line), stderr: line => stderr.push(line),
+    });
+    assert.equal(exitCode, expectedExit);
+    assert.equal(stdout.length, 1);
+    assert.deepEqual(stderr, []);
+    const report = JSON.parse(stdout[0]);
+    assert.equal(report.schema_version, 1);
+    assert.equal(new Date(report.checked_at).toISOString(), report.checked_at);
+    assert.equal(report.origin, ORIGIN);
+    assert.equal(report.require_ready, requireReady);
+    assert.equal(report.ok, expectedExit === 0);
+    assert.equal(report.ready, available);
+    assert.deepEqual(report.availability, { state, available });
+    assert.equal(report.attempts, 1);
+    assert.equal(report.checks.length, 6);
+    assert.equal(calls.length, 6);
+    assert.ok(calls.every(({ init }) => ['GET', 'OPTIONS'].includes(init.method)));
+  }
+});
+
+test('JSON evidence excludes sensitive data on success, HTTP failure, timeout, and malformed responses', async () => {
+  const secret = 'PRIVATE-participant-input-token';
+  const cases = [
+    [1, () => new Response(secret, { status: 502, headers: { 'Set-Cookie': secret } })],
+    [1, () => Response.json({ state: secret, available: false }, { headers: JSON_HEADERS })],
+    [0, () => Response.json({ state: 'READY', available: true, private_input: secret }, {
+      headers: { ...JSON_HEADERS, 'Set-Cookie': secret, 'X-Private': secret },
+    })],
+    [1, () => new Response(null, { status: 302, headers: { Location: `https://private.example/?token=${secret}` } })],
+    [1, () => { throw new Error(secret); }],
+    [1, () => new Promise(() => {})],
+  ];
+  for (const [expectedExit, response] of cases) {
+    const stdout = [];
+    const exitCode = await main([`--origin=${ORIGIN}`, '--json'], {
+      attempts: 1, timeoutMs: 15, fetchImpl: replaceAvailability(response),
+      stdout: line => stdout.push(line), stderr: () => assert.fail('Valid configuration must produce JSON'),
+    });
+    assert.equal(exitCode, expectedExit);
+    assert.equal(stdout.length, 1);
+    const report = JSON.parse(stdout[0]);
+    assert.equal(report.ok, expectedExit === 0);
+    assert.equal(report.checks.length, 6);
+    assert.ok(report.checks.filter(check => check.name !== 'availability').every(check => check.ok));
+    assert.doesNotMatch(stdout[0], new RegExp(secret));
+    assert.doesNotMatch(stdout[0], /private_input|Set-Cookie|X-Private|Location|private\.example/);
+  }
+  const errors = [];
+  assert.equal(await main(['--json', `--origin=https://user:${secret}@one-click-lcf.pages.dev`], {
+    stdout: () => assert.fail('Invalid credentials must not appear in an evidence document'),
+    stderr: line => errors.push(line),
+  }), 1);
+  assert.doesNotMatch(errors.join('\n'), new RegExp(secret));
 });
 
 test('all probes are read-only, same-origin, unauthenticated, and refuse redirect following', async () => {
